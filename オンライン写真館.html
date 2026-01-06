@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Immersive Photo Exhibition | Private View</title>
+    <link rel="stylesheet" href="https://use.typekit.net/xyz.css"> <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --text-color: #ffffff;
+            --accent-color: #afafaf;
+            --transition-speed: 1.2s;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: "Georgia", serif;
+            overflow-x: hidden;
+        }
+
+        /* カスタムカーソル */
+        #cursor {
+            width: 20px;
+            height: 20px;
+            border: 1px solid #fff;
+            border-radius: 50%;
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            transition: transform 0.1s ease;
+        }
+
+        /* ヒーローセクション */
+        .hero {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .hero h1 {
+            font-size: clamp(3rem, 10vw, 8rem);
+            font-weight: 300;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            margin: 0;
+        }
+
+        /* ギャラリー上部の余白を調整 */
+        .gallery {
+            padding: 10vh 0;
+        }
+
+        .photo-item {
+            margin: 20vh auto;
+            position: relative;
+            max-width: 80%;
+            opacity: 0;
+            transform: translateY(100px);
+            transition: all var(--transition-speed) cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .photo-item.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .photo-wrap {
+            overflow: hidden;
+            position: relative;
+            aspect-ratio: auto;
+        }
+
+        .photo-wrap img {
+            width: 100%;
+            height: auto;
+            object-fit: cover;
+            scale: 1.2;
+            transition: scale var(--transition-speed) ease;
+        }
+
+        .photo-item.visible img {
+            scale: 1;
+        }
+
+        /* 縦向き写真専用のクラス */
+        .photo-item.portrait {
+            max-width: 35%; /* 縦長なので幅をぐっと絞る */
+        }
+
+        .caption {
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: var(--accent-color);
+            letter-spacing: 0.1em;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        
+
+        /* 左右交互のレイアウト */
+        .photo-item:nth-child(even) {
+            margin-left: 10%;
+            max-width: 50%;
+        }
+
+        .photo-item:nth-child(odd) {
+            margin-right: 10%;
+            max-width: 60%;
+        }
+
+        /* フッター */
+        footer {
+            height: 50vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-top: 1px solid #333;
+        }
+        /* オーバーレイ全体：背景を少し透かして写真を見せる */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 10, 10, 0.9); /* 少し透明度を残す */
+            backdrop-filter: blur(15px); /* 背景をぼかして没入感を出す */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 10000;
+        }
+
+        .overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+/* コンテンツの器：写真とテキストを横に並べる */
+.overlay-content-wrapper {
+    display: flex;
+    width: 90%;
+    max-width: 1200px;
+    align-items: center;
+    gap: 50px;
+    transform: translateY(30px);
+    transition: transform 0.8s ease;
+}
+
+.overlay.active .overlay-content-wrapper {
+    transform: translateY(0);
+}
+
+/* プレビュー写真 */
+.overlay-image {
+    flex: 1;
+    max-height: 70vh;
+    object-fit: cover;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+}
+
+/* テキスト部分 */
+.overlay-inner {
+    flex: 1;
+    text-align: left;
+    line-height: 2;
+    letter-spacing: 0.1em;
+    font-size: 1.1rem;
+    color: #efefef;
+}
+
+.overlay.active .overlay-inner {
+    transform: translateY(0);
+}
+
+.overlay-close {
+    position: absolute;
+    top: 40px;
+    right: 40px;
+    font-size: 2rem;
+    cursor: pointer;
+    color: #fff;
+}
+
+.view-story {
+    text-decoration: underline;
+    cursor: pointer;
+    font-style: italic;
+}
+
+/* 背景にわずかな粒子感を出す（静寂の中の空気感） */
+body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: url(https://grainy-gradients.vercel.app/noise.svg); /* 粒子テクスチャ */
+    opacity: 0.05;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* 空間に配置する縦書きの装飾テキスト */
+.side-note {
+    position: absolute;
+    writing-mode: vertical-rl;
+    font-size: 0.7rem;
+    color: rgba(255,255,255,0.2);
+    letter-spacing: 0.5em;
+    text-transform: uppercase;
+    pointer-events: none;
+}
+
+/* 1枚目と2枚目の間の右側に配置 */
+.note-01 {
+    top: 120vh;
+    right: 5%;
+}
+
+@media (max-width: 768px) {
+    .overlay-content-wrapper {
+        flex-direction: column; /* 縦並びにする */
+        gap: 20px;
+    }
+    .overlay-image {
+        max-height: 40vh;
+    }
+    .overlay-inner {
+        font-size: 0.9rem;
+        padding: 0 20px;
+    }
+}
+
+.side-note {
+    /* ...既存の設定... */
+    z-index: 2; /* 粒子の背景より上に表示 */
+}
+
+.scroll-line {
+    width: 1px;
+    height: 60px;
+    background: linear-gradient(to bottom, rgba(255,255,255,0.5), transparent);
+    margin: 40px auto 0;
+    position: relative;
+    overflow: hidden;
+}
+
+.scroll-line::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: #fff;
+    animation: scroll-anim 2s infinite cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes scroll-anim {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100%); }
+}
+    </style>
+</head>
+<body>
+
+<div id="cursor"></div>
+
+<section class="hero">
+    <h1>SILENCE</h1>
+    <div class="scroll-line"></div>
+    <p>Y</p>
+</section>
+
+<main class="gallery">
+    <div class="photo-item" onclick="openStory(this)">
+        <div class="photo-wrap">
+           <img src="img/01.jpg" alt="Landscape">
+        </div>
+        <div class="caption">
+           <span>01. The Beginning</span>
+         <span class="view-story">Read Story</span>
+        </div>
+        <div class="story-content" style="display:none;">
+            光を浴びて輝く緑と、風に揺らめく水。その一瞬の美しさをどうぞ。
+        </div>
+    </div>
+
+    <div id="story-overlay" class="overlay">
+        <div class="overlay-close">&times;</div>
+            <div class="overlay-content-wrapper">
+               <img id="overlay-img-target" class="overlay-image" src="" alt="">
+        
+                <div class="overlay-inner">
+                   <p id="overlay-text"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="side-note note-01">35.6895° N, 139.6917° E — AM 04:32</div>
+
+    <div class="photo-item" onclick="openStory(this)">
+        <div class="photo-wrap">
+           <img src="img/02.jpg" alt="Lake">
+        </div>
+        <div class="caption">
+           <span>02. Still Waters</span>
+           <span class="view-story">Read Story</span> 
+        </div>
+        <div class="story-content" style="display:none;">
+           湖面に映る景色が、まるで鏡のように静止した瞬間でした。アデレードの夕方の空気は、肌を刺すように冷たく、しかし心地よいものでした。
+        </div>
+    </div>
+
+    <div class="photo-item" onclick="openStory(this)">
+        <div class="photo-wrap">
+           <img src="img/03.jpg" alt="Lake">
+        </div>
+        <div class="caption">
+           <span>03. Still Waters</span>
+           <span class="view-story">Read Story</span> 
+        </div>
+        <div class="story-content" style="display:none;">
+           湖面に映る景色が、まるで鏡のように静止した瞬間でした。アデレードの朝の空気は、肌を刺すように冷たく、しかし心地よいものでした。
+        </div>
+    </div>
+
+    <div class="photo-item" onclick="openStory(this)">
+        <div class="photo-wrap">
+           <img src="img/04.jpg" alt="Lake">
+        </div>
+        <div class="caption">
+           <span>04. Still Waters</span>
+           <span class="view-story">Read Story</span> 
+        </div>
+        <div class="story-content" style="display:none;">
+           湖面に映る景色が、まるで鏡のように静止した瞬間でした。アデレードの朝の空気は、肌を刺すように冷たく、しかし心地よいものでした。
+        </div>
+    </div>
+
+    <div class="photo-item" onclick="openStory(this)">
+        <div class="photo-wrap">
+           <img src="img/05.jpg" alt="Lake">
+        </div>
+        <div class="caption">
+           <span>05. Still Waters</span>
+           <span class="view-story">Read Story</span> 
+        </div>
+        <div class="story-content" style="display:none;">
+           湖面に映る景色が、まるで鏡のように静止した瞬間でした。アデレードの朝の空気は、肌を刺すように冷たく、しかし心地よいものでした。
+        </div>
+    </div>
+
+    <div class="photo-item" onclick="openStory(this)">
+        <div class="photo-wrap">
+           <img src="img/06.jpg" alt="Lake">
+        </div>
+        <div class="caption">
+           <span>06. Still Waters</span>
+           <span class="view-story">Read Story</span> 
+        </div>
+        <div class="story-content" style="display:none;">
+           湖面に映る景色が、まるで鏡のように静止した瞬間でした。アデレードの朝の空気は、肌を刺すように冷たく、しかし心地よいものでした。
+        </div>
+    </div>
+
+    <div class="photo-item" onclick="openStory(this)">
+        <div class="photo-wrap">
+           <img src="img/07.jpg" alt="Lake">
+        </div>
+        <div class="caption">
+           <span>07. Still Waters</span>
+           <span class="view-story">Read Story</span> 
+        </div>
+        <div class="story-content" style="display:none;">
+           湖面に映る景色が、まるで鏡のように静止した瞬間でした。アデレードの朝の空気は、肌を刺すように冷たく、しかし心地よいものでした。
+        </div>
+    </div>
+
+    <div class="photo-item" onclick="openStory(this)">
+        <div class="photo-wrap">
+           <img src="img/08.jpg" alt="Lake">
+        </div>
+        <div class="caption">
+           <span>08. Still Waters</span>
+           <span class="view-story">Read Story</span> 
+        </div>
+        <div class="story-content" style="display:none;">
+           湖面に映る景色が、まるで鏡のように静止した瞬間でした。アデレードの朝の空気は、肌を刺すように冷たく、しかし心地よいものでした。
+        </div>
+    </div>
+</main>
+
+<footer>
+    <p>&copy; 2026 Digital Photography Exhibition</p>
+</footer>
+
+<script>
+    // カスタムカーソルの動き
+    const cursor = document.querySelector('#cursor');
+    document.addEventListener('mousemove', (e) => {
+        cursor.style.left = e.clientX + 'px';
+        cursor.style.top = e.clientY + 'px';
+    });
+
+    // スクロール時のフェードイン（Intersection Observer）
+    const observerOptions = {
+        threshold: 0.1
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+            }
+        });
+    }, observerOptions);
+
+    document.querySelectorAll('.photo-item').forEach(item => {
+        observer.observe(item);
+    });
+    const overlay = document.getElementById('story-overlay');
+const overlayText = document.getElementById('overlay-text');
+const closeBtn = document.querySelector('.overlay-close');
+
+const overlayImgTarget = document.getElementById('overlay-img-target'); // 画像表示用ターゲット
+
+function openStory(element) {
+    // クリックされた要素から画像URLを取得
+    const imgSrc = element.querySelector('img').src;
+    // クリックされた要素からテキストを取得
+    const story = element.querySelector('.story-content').innerText;
+    
+    // オーバーレイに画像とテキストをセット
+    overlayImgTarget.src = imgSrc;
+    overlayText.innerText = story;
+    
+    overlay.classList.add('active');
+}
+
+// 閉じる操作
+closeBtn.addEventListener('click', () => {
+    overlay.classList.remove('active');
+});
+
+overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.classList.remove('active');
+});
+
+// スクロール検知部分を少し改良
+let lastScrollTop = 0;
+window.addEventListener('scroll', () => {
+    if (overlay.classList.contains('active')) {
+        const st = window.pageYOffset || document.documentElement.scrollTop;
+        // 10px以上スクロールしたら閉じる（誤作動防止）
+        if (Math.abs(st - lastScrollTop) > 10) {
+            overlay.classList.remove('active');
+        }
+    }
+    lastScrollTop = window.pageYOffset || document.documentElement.scrollTop;
+}, { passive: true });
+</script>
+
+</body>
+</html>
